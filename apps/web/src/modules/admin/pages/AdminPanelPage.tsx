@@ -1,7 +1,7 @@
 import { LuTrash2, LuTriangleAlert, LuClipboardList, LuArrowRight } from "react-icons/lu";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { clearAllDeliberationsData } from "@/modules/deliberations";
+import { CandidateImport, clearAllDeliberationsData } from "@/modules/deliberations";
 import { Modal } from "@/shared/ui/Modal/Modal";
 import { AdminMembersPanel } from "../components/AdminMembersPanel/AdminMembersPanel";
 
@@ -82,6 +82,10 @@ export function AdminPanelPage() {
                 <LuArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
+          </div>
+
+          <div className="mt-6 border-t border-line pt-6">
+            <CandidateImport />
           </div>
 
           {alert && (
