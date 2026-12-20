@@ -1,5 +1,6 @@
 import type { DeliberationCandidate, VoteChoice, VoteTotals } from "@beach-theta-tau/contracts";
 import {
+  arrayUnion,
   collection,
   deleteField,
   doc,
@@ -16,6 +17,7 @@ import {
 } from "firebase/firestore";
 import { auth } from "@/shared/lib/firebase/auth";
 import { db } from "@/shared/lib/firebase/firestore";
+import type { ParsedCandidate } from "../lib/candidate-csv";
 
 export async function listCandidates(): Promise<DeliberationCandidate[]> {
   const snapshot = await getDocs(collection(db, "delibs"));
@@ -23,6 +25,66 @@ export async function listCandidates(): Promise<DeliberationCandidate[]> {
     ...(candidateDocument.data() as Omit<DeliberationCandidate, "id">),
     id: candidateDocument.id,
   }));
+}
+
+export interface ImportCandidatesResult {
+  created: number;
+  updated: number;
+}
+
+/**
+ * Creates or merges candidate profiles in `delibs` (document ID = lowercased email).
+ *
+ * Safe to re-run: blank values never overwrite existing ones, `events` are unioned
+ * with whatever is already stored, and `bidReceived` is never touched. Admin-only
+ * (enforced by firestore.rules).
+ */
+export async function importCandidates(
+  candidates: ParsedCandidate[],
+  onProgress?: (written: number, total: number) => void,
+): Promise<ImportCandidatesResult> {
+  const existing = await getDocs(collection(db, "delibs"));
+  const existingIds = new Set(existing.docs.map((candidateDocument) => candidateDocument.id));
+
+  let batch = writeBatch(db);
+  let operations = 0;
+  let written = 0;
+  let created = 0;
+  let updated = 0;
+
+  const flush = async () => {
+    if (!operations) return;
+    await batch.commit();
+    written += operations;
+    onProgress?.(written, candidates.length);
+    batch = writeBatch(db);
+    operations = 0;
+  };
+
+  for (const candidate of candidates) {
+    const isNew = !existingIds.has(candidate.id);
+    const data: Record<string, unknown> = {};
+
+    // Profiles are sorted/rendered by name, so a brand-new profile always gets one.
+    // For an existing profile, a blank name must not clobber the stored one.
+    const name = candidate.name || (isNew ? candidate.id.split("@")[0] : "");
+    if (name) data.name = name;
+    if (candidate.major) data.major = candidate.major;
+    if (candidate.gradYear) data.gradYear = candidate.gradYear;
+    if (candidate.image) data.image = candidate.image;
+    if (candidate.events.length) data.events = arrayUnion(...candidate.events);
+    if (isNew) data.bidReceived = false;
+
+    batch.set(doc(db, "delibs", candidate.id), data, { merge: true });
+    operations += 1;
+    if (isNew) created += 1;
+    else updated += 1;
+
+    if (operations >= 400) await flush();
+  }
+  await flush();
+
+  return { created, updated };
 }
 
 export function subscribeActiveCandidateId(
