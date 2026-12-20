@@ -204,4 +204,6 @@ export function parseCandidateCsv(text: string): CandidateCsvResult {
 
 export const CANDIDATE_CSV_TEMPLATE =
   "Name,Email,Major,Grad Year,Photo,Event\n" +
-  "Jane Doe,jane.doe@student.csulb.edu,Mechanical Engineering,2028,https://drive.google.com/file/d/EXAMPLE_FILE_ID/view,Rush Night 1\n";
+  "Jane Doe,jane.doe@student.csulb.edu,Mechanical Engineering,2028,https://drive.google.com/file/d/EXAMPLE_FILE_ID/view,Rush Night 1\n" +
+  "Jane Doe,jane.doe@student.csulb.edu,Mechanical Engineering,2028,https://drive.google.com/file/d/EXAMPLE_FILE_ID/view,Rush Night 2\n" +
+  "John Smith,john.smith@student.csulb.edu,Civil Engineering,2029,https://drive.google.com/file/d/EXAMPLE_FILE_ID_2/view,Rush Night 2\n";
