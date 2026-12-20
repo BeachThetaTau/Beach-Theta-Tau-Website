@@ -1,5 +1,7 @@
 import type { EditableMemberProfile } from "@beach-theta-tau/contracts";
 import { isHttpsUrl } from "@/shared/lib/urls";
+import { findOption } from "@/shared/ui/Combobox/filter-options";
+import { MAJOR_OPTIONS } from "../data/majors";
 
 export const profileFields: Array<keyof EditableMemberProfile> = [
   "name",
@@ -10,6 +12,18 @@ export const profileFields: Array<keyof EditableMemberProfile> = [
   "resumeLink",
 ];
 
+export const MAJOR_MAX_LENGTH = 100;
+
+export interface ProfileOptions {
+  /** True when the member chose "Other" and typed their own major. */
+  majorOther?: boolean;
+}
+
+/** A saved major that isn't one of the listed options (typed in via "Other"). */
+export function isCustomMajor(major: string | undefined): boolean {
+  return Boolean(major?.trim()) && !findOption(MAJOR_OPTIONS, major as string);
+}
+
 function titleCase(value: string) {
   return value
     .split(" ")
@@ -18,7 +32,10 @@ function titleCase(value: string) {
     .join(" ");
 }
 
-export function normalizeProfile(data: EditableMemberProfile): EditableMemberProfile {
+export function normalizeProfile(
+  data: EditableMemberProfile,
+  { majorOther = false }: ProfileOptions = {},
+): EditableMemberProfile {
   const normalized = Object.fromEntries(
     Object.entries(data).map(([key, rawValue]) => [
       key,
@@ -34,13 +51,30 @@ export function normalizeProfile(data: EditableMemberProfile): EditableMemberPro
   }
 
   normalized.class = titleCase(normalized.class);
-  if (normalized.major) normalized.major = titleCase(normalized.major);
+  if (normalized.major) {
+    const listed = findOption(MAJOR_OPTIONS, normalized.major)?.value;
+    // A typed-in major keeps the casing the member used; only spacing is cleaned up.
+    normalized.major =
+      listed ?? (majorOther ? normalized.major.replace(/\s+/g, " ") : titleCase(normalized.major));
+  }
   return normalized;
 }
 
-export function validateProfile(data: EditableMemberProfile): string[] {
+export function validateProfile(
+  data: EditableMemberProfile,
+  { majorOther = false }: ProfileOptions = {},
+): string[] {
   const errors: string[] = [];
   if (!data.name.trim()) errors.push("Name is required.");
+  if (majorOther) {
+    const major = data.major?.trim() ?? "";
+    if (!major) errors.push("Enter your major");
+    else if (major.length > MAJOR_MAX_LENGTH) {
+      errors.push(`Major must be ${MAJOR_MAX_LENGTH} characters or fewer.`);
+    }
+  } else if (data.major && !findOption(MAJOR_OPTIONS, data.major)) {
+    errors.push("Choose a major from the list.");
+  }
   if (data.gradYear && !/^\d{4}$/.test(data.gradYear)) {
     errors.push("Graduation year must be a four-digit year.");
   }

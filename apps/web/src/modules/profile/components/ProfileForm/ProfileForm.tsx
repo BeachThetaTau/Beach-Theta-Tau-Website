@@ -1,14 +1,22 @@
 import type { EditableMemberProfile } from "@beach-theta-tau/contracts";
-import { profileFields } from "../../schemas/profile.schema";
+import { Combobox } from "@/shared/ui/Combobox/Combobox";
+import { MAJOR_DROPDOWN_OPTIONS, OTHER_MAJOR } from "../../data/majors";
+import { MAJOR_MAX_LENGTH, profileFields } from "../../schemas/profile.schema";
 
 interface ProfileFormProps {
   values: EditableMemberProfile;
   errors: string[];
   saving: boolean;
+  /** Whether "Other" is selected for major, so `values.major` is typed-in text. */
+  majorOther: boolean;
+  onMajorOtherChange: (majorOther: boolean) => void;
   onChange: (field: keyof EditableMemberProfile, value: string) => void;
   onSave: () => void;
   onCancel: () => void;
 }
+
+const inputClassName =
+  "w-full rounded-md border border-line bg-white px-3 py-2.5 text-base text-text outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/30";
 
 const labels: Record<keyof EditableMemberProfile, string> = {
   name: "Name",
@@ -23,10 +31,25 @@ export function ProfileForm({
   values,
   errors,
   saving,
+  majorOther,
+  onMajorOtherChange,
   onChange,
   onSave,
   onCancel,
 }: ProfileFormProps) {
+  const handleMajorSelect = (selected: string) => {
+    if (selected === OTHER_MAJOR) {
+      // Start the typed-in major empty unless they were already entering one.
+      if (!majorOther) onChange("major", "");
+      onMajorOtherChange(true);
+    } else {
+      onMajorOtherChange(false);
+      onChange("major", selected);
+    }
+  };
+
+  const majorMissing = majorOther && errors.includes("Enter your major");
+
   return (
     <div className="flex flex-col gap-4">
       {profileFields.map((field) => (
@@ -34,13 +57,40 @@ export function ProfileForm({
           <label className="text-sm font-semibold text-ink" htmlFor={`profile-${field}`}>
             {labels[field]}
           </label>
-          <input
-            id={`profile-${field}`}
-            type="text"
-            className="w-full rounded-md border border-line bg-white px-3 py-2.5 text-base text-text outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/30"
-            value={values[field] ?? ""}
-            onChange={(event) => onChange(field, event.target.value)}
-          />
+          {field === "major" ? (
+            <Combobox
+              id={`profile-${field}`}
+              value={majorOther ? OTHER_MAJOR : (values.major ?? "")}
+              options={MAJOR_DROPDOWN_OPTIONS}
+              placeholder="Select your major"
+              onChange={handleMajorSelect}
+            />
+          ) : (
+            <input
+              id={`profile-${field}`}
+              type="text"
+              className={inputClassName}
+              value={values[field] ?? ""}
+              onChange={(event) => onChange(field, event.target.value)}
+            />
+          )}
+          {field === "major" && majorOther && (
+            <div className="mt-2 flex flex-col gap-1">
+              <label className="text-sm font-semibold text-ink" htmlFor="profile-major-other">
+                Enter your major
+              </label>
+              <input
+                id="profile-major-other"
+                type="text"
+                maxLength={MAJOR_MAX_LENGTH}
+                autoComplete="off"
+                className={`${inputClassName} aria-[invalid=true]:border-red-500`}
+                value={values.major ?? ""}
+                aria-invalid={majorMissing || undefined}
+                onChange={(event) => onChange("major", event.target.value)}
+              />
+            </div>
+          )}
         </div>
       ))}
 

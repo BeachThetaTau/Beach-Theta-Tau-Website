@@ -56,6 +56,8 @@ export function ProfilePage() {
               values={profileState.draft}
               errors={profileState.validationErrors}
               saving={profileState.saving}
+              majorOther={profileState.majorOther}
+              onMajorOtherChange={profileState.setMajorOther}
               onChange={profileState.updateField}
               onSave={() => void profileState.save()}
               onCancel={profileState.cancelEditing}
